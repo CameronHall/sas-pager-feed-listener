@@ -1,0 +1,10 @@
+{
+  "domain": "sas_pager",
+  "name": "SAS Pager",
+  "version": "0.1.0",
+  "documentation": "https://example.invalid",
+  "requirements": [],
+  "codeowners": [],
+  "iot_class": "cloud_polling",
+  "config_flow": true
+}
