@@ -1,9 +1,9 @@
 {
-  "domain": "sas_pager",
+  "domain": "sas_pager_listener",
   "name": "SAS Pager",
   "version": "0.1.0",
   "documentation": "https://example.invalid",
-  "requirements": [],
+  "requirements": ["websockets", "requests"],
   "codeowners": [],
   "iot_class": "cloud_polling",
   "config_flow": true

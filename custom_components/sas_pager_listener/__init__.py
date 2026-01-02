@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import DOMAIN, EVENT_PAGER_MESSAGE, CONF_USERNAME, CONF_PASSWORD
-from .sas_websocket_listener import AsyncSignalRListener, SASConfig, CFAMessageParser
+from .sas_websocket_client import AsyncSignalRListener, SASConfig, CFAMessageParser
 
 _LOGGER = logging.getLogger(__name__)
 DISPATCH_NEW_MESSAGE = f"{DOMAIN}_new_message"
@@ -89,20 +89,12 @@ async def _handle_sas_message(hass: HomeAssistant, entry: ConfigEntry, msg: dict
     tz = ZoneInfo(hass.config.time_zone or "Australia/Melbourne")
 
     try:
-        # Filter for emergency messages (same logic as in listener.py)
-        if 'type' not in msg or msg['type'] != 1:
-            return
-
-        if 'arguments' not in msg or len(msg['arguments']) < 3:
-            return
-
-        message = msg['arguments'][2][0]
-        if message['messageType'] != 'EMERGENCY':
+        if msg['messageType'] != 'EMERGENCY':
             return
 
         # Parse the message
         parser = CFAMessageParser()
-        parsed_message = parser.parse(message['messageText'])
+        parsed_message = parser.parse(msg['messageText'])
 
         # Create headline from parsed data
         headline = _build_headline(parsed_message)

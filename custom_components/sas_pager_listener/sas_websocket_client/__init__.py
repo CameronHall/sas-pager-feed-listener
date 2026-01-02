@@ -7,9 +7,9 @@ via OIDC authentication and SignalR WebSocket to receive pager messages.
 
 __version__ = "0.1.0"
 
-from sas_websocket_listener.models import SASConfig, TokenSet, ConnectionInfo
-from sas_websocket_listener.signalr import AsyncSignalRListener
-from sas_websocket_listener.parsing import (
+from .models import SASConfig, TokenSet, ConnectionInfo
+from .signalr import AsyncSignalRListener
+from .parsing import (
     ParsedData,
     MessageParser,
     CFAMessageParser,

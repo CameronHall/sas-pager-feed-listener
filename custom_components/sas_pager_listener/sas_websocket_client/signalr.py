@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import random
+import ssl
 
 import websockets
 from websockets.client import WebSocketClientProtocol
@@ -193,14 +194,35 @@ class AsyncSignalRListener:
 
         ws_url = await asyncio.to_thread(negotiate)
 
-        # 3) Connect websocket (async)
-        self._ws = await websockets.connect(ws_url)
+        # 3) Create SSL context in thread pool to avoid blocking calls
+        def create_ssl_context() -> ssl.SSLContext:
+            context = ssl.create_default_context()
+            return context
 
-        # 4) SignalR handshake
+        ssl_context = await asyncio.to_thread(create_ssl_context)
+
+        # 4) Connect websocket (async) with pre-created SSL context
+        self._ws = await websockets.connect(ws_url, ssl=ssl_context)
+
+        # 5) SignalR handshake
         await self.handshake()
 
-        # Start keepalive ping task
-        self._ping_task = asyncio.create_task(self._ping_loop(15.0))
+    async def _cleanup(self) -> None:
+        """Clean up websocket connection and ping task."""
+        if self._ping_task and not self._ping_task.done():
+            self._ping_task.cancel()
+            try:
+                await self._ping_task
+            except asyncio.CancelledError:
+                pass
+            self._ping_task = None
+
+        if self._ws is not None:
+            try:
+                await self._ws.close()
+            except Exception:
+                pass
+            self._ws = None
 
     # ---------- receive + dispatch ----------
 

@@ -54,7 +54,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             # Check if already configured
-            await self.async_set_unique_id(f"sas_pager_{user_input['username']}")
+            await self.async_set_unique_id(f"sas_pager_listener_{user_input['username']}")
             self._abort_if_unique_id_configured()
 
             try:
