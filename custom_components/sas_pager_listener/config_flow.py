@@ -30,14 +30,14 @@ async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str,
     """
     username = data["username"]
     password = data["password"]
-    
+
     # Basic validation
     if not username or not password:
         raise InvalidAuth
-    
+
     # TODO: Add actual connection test to SAS system here
     # For now, we'll just validate the input format
-    
+
     # Return info that you want to store in the config entry.
     return {"title": f"SAS Pager ({username})"}
 
@@ -56,7 +56,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Check if already configured
             await self.async_set_unique_id(f"sas_pager_{user_input['username']}")
             self._abort_if_unique_id_configured()
-            
+
             try:
                 info = await validate_input(self.hass, user_input)
             except CannotConnect:

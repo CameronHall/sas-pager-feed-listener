@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 AsyncFrameHandler = Callable[[dict], Awaitable[None]]
 AsyncMessageHandler = Callable[[dict], Awaitable[None]]
 
+
 @dataclass
 class FrameHandlers:
     """Optional async callbacks for specific SignalR frame types."""
@@ -47,7 +48,7 @@ class AsyncSignalRListener:
     RECORD_SEPARATOR = "\x1e"
 
     FRAME_PING = {"type": 6}
-    FRAME_HANDSHAKE = {"protocol":"json","version":1}
+    FRAME_HANDSHAKE = {"protocol": "json", "version": 1}
 
     def __init__(
         self,
@@ -95,6 +96,13 @@ class AsyncSignalRListener:
             self._task.cancel()
             try:
                 await self._task
+            except asyncio.CancelledError:
+                pass
+
+        if self._ping_task:
+            self._ping_task.cancel()
+            try:
+                await self._ping_task
             except asyncio.CancelledError:
                 pass
 
@@ -171,19 +179,6 @@ class AsyncSignalRListener:
         except asyncio.CancelledError:
             pass
 
-    async def stop(self) -> None:
-        self._stop_event.set()
-
-        if self._ping_task:
-            self._ping_task.cancel()
-            try:
-                await self._ping_task
-            except asyncio.CancelledError:
-                pass
-
-        if self._ws:
-            await self._ws.close()
-
     # ---------- connect / cleanup ----------
 
     async def _connect(self) -> None:
@@ -213,7 +208,7 @@ class AsyncSignalRListener:
         assert self._ws is not None
 
         while not self._stop_event.is_set():
-            raw = await asyncio.wait_for(self._ws.recv(), timeout=60) # str | bytes
+            raw = await asyncio.wait_for(self._ws.recv(), timeout=60)  # str | bytes
             if raw is None:
                 return
 

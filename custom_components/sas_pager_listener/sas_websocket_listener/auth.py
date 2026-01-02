@@ -4,8 +4,6 @@ import secrets
 import re
 import urllib.parse
 import time
-from dataclasses import dataclass
-from typing import Optional, Dict
 from .models import SASConfig, TokenSet, ConnectionInfo
 import requests
 
@@ -78,12 +76,13 @@ def _register_device(session: requests.Session, config: SASConfig, referer: str)
             f"DeviceCookie failed ({resp.status_code}): {resp.text}"
         )
 
+
 class SASAuthenticator:
 
     def __init__(self, config: SASConfig):
         self.config = config
         self.session = requests.Session()
-         # PKCE + state
+        # PKCE + state
         self.code_verifier, code_challenge = _generate_pkce()
         state = secrets.token_hex(16)
 
@@ -102,12 +101,11 @@ class SASAuthenticator:
             "state": state,
         }
 
-
-
     """
     Uses a SASConfig object to perform the full SAS login flow
     and returns the token response (dict).
     """
+
     def authenticate(self) -> TokenSet:
         self.session.headers.update({
             "User-Agent": BROWSER_UA,
@@ -116,7 +114,6 @@ class SASAuthenticator:
             "Accept-Encoding": "gzip, deflate, br, zstd",
         })
 
-       
         auth_resp = self.session.get(self.config.authorize_url, params=self.params)
         auth_resp.raise_for_status()
 
@@ -180,8 +177,9 @@ class SASAuthenticator:
         return TokenSet(
             id_token=token['id_token'],
             refresh_token=token['refresh_token'],
-            expires_at = time.time() + token['expires_in']
+            expires_at=time.time() + token['expires_in']
         )
+
 
 class SignalrAuthenticator:
 
@@ -193,17 +191,17 @@ class SignalrAuthenticator:
     def authenticate(self) -> ConnectionInfo:
         """
         Call SignalR negotiate endpoint to get WebSocket connection details.
-        
+
         Uses the authenticator's session to maintain any cookies from auth flow.
         Makes a POST request to the SignalR hub negotiate endpoint with the
         access token in the Authorization header.
-        
+
         Args:
             token_set: Current token set containing access_token.
-        
+
         Returns:
             ConnectionInfo with WebSocket URL, access token, and connection ID.
-        
+
         Raises:
             RuntimeError: If negotiate response is missing url or accessToken fields.
             requests.HTTPError: If negotiate request fails.
@@ -218,7 +216,7 @@ class SignalrAuthenticator:
         )
         # Signalr will respond with it's own JWT for authenticating
         signalr_token = response.text
-        
+
         # Make negotiate request using authenticator's session
         response = self.session.post(
             self.config.signalr_negotiate_url,
