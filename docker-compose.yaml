@@ -1,0 +1,14 @@
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+      - ./docker/ha/config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+      - ./custom_components/sas_pager_listener:/config/custom_components/sas_pager
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    environment:
+      TZ: Australia/Melbourne
