@@ -112,14 +112,20 @@ class AsyncSignalRListener:
         Main loop: connect -> recv loop -> reconnect on network-ish failures.
         """
         backoff = 1.0
-        max_backoff = 30.0
 
         while not self._stop_event.is_set():
             try:
+                self.log.info("Attempting to reconnect to SignalR...")
                 await self._connect()
 
                 # start ping task AFTER connect/handshake
                 self._start_ping_task(interval=15.0)
+
+                # Reset backoff on successful connection
+                backoff = 1.0
+                
+                # Log successful connection
+                self.log.info("SignalR connection established successfully")
 
                 # blocks until connection closes or stop requested
                 await self._recv_loop()
@@ -128,7 +134,7 @@ class AsyncSignalRListener:
                 if not self._stop_event.is_set():
                     self.log.warning("WebSocket closed; reconnecting")
 
-            except (websockets.exceptions.ConnectionClosed, OSError) as e:
+            except (websockets.exceptions.ConnectionClosed, websockets.exceptions.ConnectionClosedError, OSError, asyncio.TimeoutError, ConnectionError) as e:
                 if self._stop_event.is_set():
                     return
                 self.log.warning("Connection lost (%s): %s", type(e).__name__, e)
@@ -152,12 +158,15 @@ class AsyncSignalRListener:
 
             jitter = random.uniform(0, 0.3)
             sleep_for = min(max_backoff, backoff) + jitter
+            self.log.info("Reconnecting in %.1f seconds (backoff: %.1f)", sleep_for, backoff)
             await asyncio.sleep(sleep_for)
             backoff = min(max_backoff, backoff * 2)
 
         # exit when stop is set
 
     async def send(self, obj: dict) -> None:
+        if self._ws is None or self._ws.closed:
+            raise websockets.exceptions.ConnectionClosed(None, None)
         await self._ws.send(json.dumps(obj) + self.RECORD_SEPARATOR)
 
     async def handshake(self) -> None:
@@ -174,9 +183,14 @@ class AsyncSignalRListener:
         try:
             while not self._stop_event.is_set():
                 await asyncio.sleep(interval)
-                if self._ws is None:
+                if self._ws is None or self._ws.closed:
                     return
-                await self.send(self.FRAME_PING)
+                try:
+                    await self.send(self.FRAME_PING)
+                except (websockets.exceptions.ConnectionClosed, OSError, asyncio.TimeoutError):
+                    # Ping failed, connection is likely dead
+                    self.log.debug("Ping failed, connection appears to be lost")
+                    return
         except asyncio.CancelledError:
             pass
 
@@ -230,14 +244,20 @@ class AsyncSignalRListener:
         assert self._ws is not None
 
         while not self._stop_event.is_set():
-            raw = await asyncio.wait_for(self._ws.recv(), timeout=60)  # str | bytes
-            if raw is None:
-                return
+            try:
+                raw = await asyncio.wait_for(self._ws.recv(), timeout=60)  # str | bytes
+                if raw is None:
+                    return
 
-            if isinstance(raw, bytes):
-                raw = raw.decode("utf-8", errors="replace")
+                if isinstance(raw, bytes):
+                    raw = raw.decode("utf-8", errors="replace")
 
-            await self._handle_raw(raw)
+                await self._handle_raw(raw)
+            except asyncio.TimeoutError:
+                # Timeout waiting for message - this is expected during network issues
+                self.log.debug("Timeout waiting for WebSocket message, checking connection...")
+                # Let the outer exception handler deal with reconnection
+                raise
 
     async def _handle_raw(self, raw_message: str) -> None:
         for segment in raw_message.split(self.RECORD_SEPARATOR):

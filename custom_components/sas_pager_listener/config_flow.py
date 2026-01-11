@@ -34,12 +34,20 @@ async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str,
     # Basic validation
     if not username or not password:
         raise InvalidAuth
-
-    # TODO: Add actual connection test to SAS system here
-    # For now, we'll just validate the input format
+    
+    try:
+        config = SASConfig(
+            username="username",
+            password="password"
+        )
+        auth = SASAuthenticator(config)
+        auth.authenticate()
+    except: e
+        raise InvalidAuth(e.message)
+    
 
     # Return info that you want to store in the config entry.
-    return {"title": f"SAS Pager ({username})"}
+    return {"title": f"SAS Account ({username})"}
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -59,8 +67,6 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             try:
                 info = await validate_input(self.hass, user_input)
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
             except InvalidAuth:
                 errors["base"] = "invalid_auth"
             except Exception:  # pylint: disable=broad-except
@@ -72,11 +78,6 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
         )
-
-
-class CannotConnect(HomeAssistantError):
-    """Error to indicate we cannot connect."""
-
 
 class InvalidAuth(HomeAssistantError):
     """Error to indicate there is invalid auth."""
